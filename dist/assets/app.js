@@ -1200,7 +1200,6 @@
     if (tr.approx) parts.push(_t('Approximate: record history does not cover the whole cycle', '近似值：记录未覆盖整个周期'));
     return parts.join(' · ');
   }
-  // red "Offline · 3h" pill shown in place of the alert bell / uptime chip
   function offlineBadge(n) {
     var r = rep(n.uuid), d = r && r.updated_at ? new Date(r.updated_at) : null, ago = '';
     if (d && !isNaN(d)) {
@@ -1210,6 +1209,14 @@
     return '<span class="node-offline-badge" role="img" aria-label="' + _t('Node offline', '节点离线') + '" title="' + esc(_t('Last report ', '最后上报 ') + lastSeen(n.uuid)) + '">' +
       icon('wifi-off') + '<span>' + _t('Offline', '离线') + '</span>' + (ago ? '<i>' + ago + '</i>' : '') + '</span>';
   }
+  function cardHeaderEnd(n, view, showUptime) {
+    var provider = view.group ? '<span class="node-provider">' + groupLabel(view.group, S.T.groupIcons) + '</span>' : '';
+    var status = '';
+    if (!view.on) status = offlineBadge(n);
+    else if (showUptime) status = '<span class="chip">' + icon('clock') + uptime(view.r.uptime) + '</span>';
+    return provider || status ? '<div class="node-head-end">' + provider + status + '</div>' : '';
+  }
+
   function cardHTML(n) {
     var T = S.T, V = nodeView(n), net = V.net, region = n.region || '';
     var tr = trafficOf(n), limit = num(n.traffic_limit), ax = tr.approx || tr.pending ? '≈ ' : '';
@@ -1232,10 +1239,8 @@
     var resetChip = T.showResetCountdown && tr.cyc ? '<span class="chip" title="' + esc(resetTitle(tr)) + '">' + icon('rotate-ccw') + (tr.cyc.daysLeft === 0 ? _t('Today', '今天') : tr.cyc.daysLeft + 'd') + '</span>' : '';
     var h = '<div><div class="node-head monitor-divider"><div class="node-head-row"><div class="node-ident">' +
       '<div class="node-os monitor-chip">' + osIcon(n.os) + '</div>' +
-      '<h3 class="node-title"><span class="node-status-dot" aria-hidden="true"></span><span class="node-name">' + esc(n.name) + '</span>' +
-      (V.group ? '<span class="node-provider-sep" aria-hidden="true">·</span><span class="node-provider">' + groupLabel(V.group, S.T.groupIcons) + '</span>' : '') +
-      '</h3></div>' +
-      (V.on ? '<span role="img" aria-label="' + _t('No active alerts', '无告警') + '" class="node-alert-status">' + icon('bell') + '</span>' : offlineBadge(n)) + '</div>' +
+      '<h3 class="node-title"><span class="node-status-dot" aria-hidden="true"></span><span class="node-name">' + esc(n.name) + '</span></h3></div>' +
+      cardHeaderEnd(n, V, false) + '</div>' +
       '<div class="node-meta" aria-label="' + _t('Machine metadata', '机器信息') + '">' +
         (region ? '<span class="chip">' + flagImg(region) + ' ' + esc(regionLabel(region)) + '</span>' : '') +
         (n.arch ? '<span class="chip">' + esc(n.arch) + '</span>' : '') +
@@ -1271,9 +1276,8 @@
     };
     var h = '<div><div class="node-head-row"><div class="node-ident">' +
       '<div class="node-os monitor-chip">' + osIcon(n.os) + '</div>' +
-      '<h3 class="node-title"><span class="node-status-dot" aria-hidden="true"></span>' + (n.region ? flagImg(n.region) + ' ' : '') + '<span class="node-name">' + esc(n.name) + '</span>' +
-      (V.group ? '<span class="node-provider-sep">·</span><span class="node-provider">' + groupLabel(V.group, S.T.groupIcons) + '</span>' : '') + '</h3></div>' +
-      (!V.on ? offlineBadge(n) : T.compactShowUptime ? '<span class="chip">' + icon('clock') + uptime(V.r.uptime) + '</span>' : '') + '</div>' +
+      '<h3 class="node-title"><span class="node-status-dot" aria-hidden="true"></span>' + (n.region ? flagImg(n.region) + ' ' : '') + '<span class="node-name">' + esc(n.name) + '</span></h3></div>' +
+      cardHeaderEnd(n, V, T.compactShowUptime) + '</div>' +
       '<div class="cm-grid">' + meter('CPU', V.cpu, 'g-blue') + meter(_t('MEM', '内存'), pct(V.memU, V.memT), 'g-emerald') + meter(_t('DISK', '硬盘'), pct(V.diskU, V.diskT), 'g-amber') +
         '<div class="cm" title="' + _t('Load average (1m), bar = load / cores', '1 分钟平均负载，进度 = 负载 / 核心数') + '"><div class="cm-top"><span>' + _t('LOAD', '负载') + '</span><b>' + num(V.load.load1).toFixed(2) + '</b></div><div class="bar"><div class="g-pink" style="width:' + clamp(loadPct(V), 0, 100) + '%"></div></div></div></div>' +
       compactProbes(n) +
@@ -1881,7 +1885,7 @@
       return;
     }
     var sc = document.createElement('script');
-    sc.src = '/assets/manage.js?v=1.10.0-timerring.1';
+    sc.src = '/assets/manage.js?v=1.10.0-timerring.2';
     sc.onload = function () { window.KHorizonManage(page, KC); };
     sc.onerror = function () { page.innerHTML = '<div class="container"><div class="banner monitor-surface-primary">' + _t('Could not load manage.js', '无法加载 manage.js') + '</div></div>'; };
     document.head.appendChild(sc);
