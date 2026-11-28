@@ -535,6 +535,11 @@ h1, h2, h3, p { font-size: inherit; font-weight: inherit; }
 .sort-group { flex-wrap: nowrap; }
 .sort-select { gap: 6px; padding-right: 4px; cursor: pointer; justify-content: center; }
 .group-group .filter-btn { min-width: var(--gw, 32px); }
+.group-with-icon { display: inline-flex; align-items: center; gap: 5px; vertical-align: middle; }
+.group-icon { width: 16px; height: 16px; object-fit: contain; flex: none; }
+.m-icon-upload { position: relative; cursor: pointer; }
+.m-icon-upload input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.m-icon-upload:focus-within { outline: 2px solid currentColor; }
 @media (max-width: 720px) {
   /* mobile filter bar: every block starts at the left edge */
   .quick-filters { justify-content: flex-start; }

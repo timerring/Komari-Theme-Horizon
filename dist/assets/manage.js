@@ -18,7 +18,7 @@
     function Z(zh, en) { return KC.lang() === 'en' ? en : zh; }
     function clone(o) { return JSON.parse(JSON.stringify(o)); }
     function groups() {
-      var set = {};
+      var set = Object.create(null);
       S.allNodes.forEach(function (n) { var g = (n.group || '').trim(); if (g) set[g] = true; });
       var all = Object.keys(set);
       var ordered = D.groupOrder.filter(function (g) { return set[g]; });
@@ -168,9 +168,12 @@
           field(Z('默认排序维度', 'Default sort'), select('homeSortField', sortOpts), Z('首次访问时的初始排序；访客可临时切换。', 'Initial order for new visitors.')) +
           field(Z('默认方向', 'Direction'), seg('homeSortDirection', [['asc', Z('升序', 'Ascending'), 'arrow-up'], ['desc', Z('降序', 'Descending'), 'arrow-down']])) +
         '</div>' +
-        '<div class="m-list-h"><span>' + Z('分组排序', 'Group order') + '</span><small>' + Z('调整分组筛选与分段的显示顺序；未列出的分组按名称排在后面。', 'Order of group filters and sections; unlisted groups follow by name.') + '</small></div>' +
+        '<div class="m-list-h"><span>' + Z('分组图标与排序', 'Group icons and order') + '</span><small>' + Z('选择 PNG、JPEG 或 WebP 图片，再保存设置。图标会缩放到 32 像素。', 'Choose a PNG, JPEG or WebP image, then save. Icons are resized to 32 pixels.') + '</small></div>' +
         (gs.length ? '<ol class="m-order">' + gs.map(function (g, i) {
-          return '<li class="monitor-surface-secondary"><span class="m-idx">' + (i + 1) + '</span><span class="m-name">' + esc(g) + '</span>' +
+          return '<li class="monitor-surface-secondary"><span class="m-idx">' + (i + 1) + '</span><span class="m-name">' + KC.groupLabel(g, D.groupIcons) + '</span>' +
+            '<label class="m-icon m-icon-upload" title="' + Z('选择图标', 'Choose icon') + '">' + icon('image') +
+            '<input type="file" accept="image/png,image/jpeg,image/webp" data-group-icon="' + esc(g) + '" aria-label="' + Z('选择图标 ', 'Choose icon for ') + esc(g) + '"></label>' +
+            '<button type="button" class="m-icon" data-clear-icon="' + esc(g) + '" aria-label="' + Z('移除图标 ', 'Remove icon for ') + esc(g) + '" title="' + Z('移除图标', 'Remove icon') + '">×</button>' +
             '<button type="button" class="m-icon" data-move="' + esc(g) + '" data-dir="-1" aria-label="' + Z('上移 ', 'Move up ') + esc(g) + '"' + (i === 0 ? ' disabled' : '') + '>' + icon('chevron-up') + '</button>' +
             '<button type="button" class="m-icon" data-move="' + esc(g) + '" data-dir="1" aria-label="' + Z('下移 ', 'Move down ') + esc(g) + '"' + (i === gs.length - 1 ? ' disabled' : '') + '>' + icon('chevron-down') + '</button></li>';
         }).join('') + '</ol>' : '<div class="m-empty">' + Z('暂无分组（节点未设置分组时无需排序）', 'No groups yet (set groups on the nodes in the Komari admin).') + '</div>') +
@@ -412,8 +415,31 @@
       if (el.dataset.k === 'faviconUrl') { var fi = page.querySelector('.m-fav'); if (fi) fi.src = el.value || '/favicon.svg'; }
       var st = page.querySelector('.m-status'); if (st) { st.className = 'm-status'; st.textContent = statusText(); }
     });
+    async function chooseGroupIcon(group, file) {
+      if (!file) return;
+      var bitmap;
+      page.inert = true;
+      try {
+        if (file.size > 2 * 1024 * 1024 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw Error();
+        bitmap = await createImageBitmap(file);
+        var canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 32;
+        var scale = 32 / Math.max(bitmap.width, bitmap.height);
+        var width = bitmap.width * scale, height = bitmap.height * scale;
+        canvas.getContext('2d').drawImage(bitmap, (32 - width) / 2, (32 - height) / 2, width, height);
+        D.groupIcons = { ...D.groupIcons, [group]: canvas.toDataURL('image/png') };
+        ui.err = ''; ui.msg = '';
+      } catch (err) {
+        ui.err = Z('请选择 2 MB 以内的 PNG、JPEG 或 WebP 图片。', 'Choose a valid PNG, JPEG or WebP image up to 2 MB.');
+      } finally {
+        if (bitmap) bitmap.close();
+        page.inert = false; render();
+      }
+    }
+
     page.addEventListener('change', function (e) {
       var el = e.target;
+      if (el.dataset.groupIcon !== undefined) { chooseGroupIcon(el.dataset.groupIcon, el.files[0]); return; }
       if (el.dataset.slot != null) {
         var ids = D.cardProbeTaskIds.slice(); ids[Number(el.dataset.slot)] = el.value;
         D.cardProbeTaskIds = ids.slice(0, D.probeCount).map(function (x) { return x || ''; });
@@ -449,6 +475,11 @@
       if (/^trafficReset/.test(el.dataset.k)) { render(); refreshTraffic(); }
     });
     page.addEventListener('click', function (e) {
+      var clear = e.target.closest('[data-clear-icon]');
+      if (clear) {
+        D.groupIcons = { ...D.groupIcons, [clear.dataset.clearIcon]: '' };
+        ui.err = ''; ui.msg = ''; render(); return;
+      }
       var t = e.target;
       var ml = t.closest('[data-mlang]');
       if (ml) { KC.setLang(ml.dataset.mlang); return; }
