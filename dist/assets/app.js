@@ -228,7 +228,7 @@
     enableGlass: true, glassBlur: 18,
     // 04 home
     enableHeaderAutoHide: false, headerVisibleSeconds: 10, showHomeOverview: true, showGroupFilter: true, showRegionFilter: true,
-    showCardGroup: true, groupSections: false, enableHomeSort: true, homeSortField: 'default', homeSortDirection: 'asc', groupOrder: [],
+    showCardGroup: true, groupSections: false, enableHomeSort: true, homeSortField: 'default', homeSortDirection: 'asc', groupOrder: [], groupIcons: {},
     hideAdminEntryWhenLoggedOut: false,
     showOverviewRatings: true, ratingStyle: 'general', showTrafficRating: true, showBandwidthRating: true, showAssetRating: true,
     trafficRatingLabels: '', bandwidthRatingLabels: '', assetRatingLabels: '',
@@ -692,7 +692,7 @@
   function visibleNodes() {
     var list = S.nodes.filter(function (n) {
       if (S.filter.country && regionCode(n.region) !== S.filter.country && (n.region || '') !== S.filter.country) return false;
-      if (S.filter.group && (n.group || '') !== S.filter.group) return false;
+      if (S.filter.group && (n.group || '').trim() !== S.filter.group) return false;
       return true;
     });
     var field = S.T.enableHomeSort ? S.sort.field : S.T.homeSortField;
@@ -953,9 +953,18 @@
   // ---------------------------------------------------------------
   // filters + sort
   // ---------------------------------------------------------------
+  function groupLabel(group, icons) {
+    var name = group.trim();
+    var src = Object.hasOwn(icons, name) ? icons[name] : undefined;
+    if (src === undefined && name === 'LowEnd Cloud') src = '/assets/providers/lowend-cloud.png';
+    else if (typeof src !== 'string' || src.length > 8192 || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(src)) src = '';
+    if (!src) return esc(name);
+    return '<span class="group-with-icon"><img class="group-icon" src="' + src + '" width="16" height="16" alt="">' + esc(name) + '</span>';
+  }
+
   function renderFilters() {
     var box = $('#filters'); if (!box) return;
-    var T = S.T, countries = {}, groups = {};
+    var T = S.T, countries = Object.create(null), groups = Object.create(null);
     S.nodes.forEach(function (n) {
       var c = regionCode(n.region) || (n.region || '').trim();
       if (c) { countries[c] = countries[c] || { n: 0, region: n.region }; countries[c].n++; }
@@ -974,7 +983,7 @@
     var gk = Object.keys(groups).sort(function (a, b) { return groupRank(a) - groupRank(b) || groups[b] - groups[a] || a.localeCompare(b); });
     if (gk.length > 0 && T.showGroupFilter) {
       html += '<div class="filter-group group-group" role="group" aria-label="' + _t('Group filters', '分组筛选') + '">' + gk.map(function (g) {
-        return '<button type="button" class="filter-btn" data-filter="group" data-value="' + esc(g) + '" aria-pressed="' + (S.filter.group === g) + '" aria-label="' + _t('Filter by group ', '筛选分组 ') + esc(g) + '" title="' + esc(g) + ' · ' + nodeCount(groups[g]) + '"><span>' + esc(g) + '</span></button>';
+        return '<button type="button" class="filter-btn" data-filter="group" data-value="' + esc(g) + '" aria-pressed="' + (S.filter.group === g) + '" aria-label="' + _t('Filter by group ', '筛选分组 ') + esc(g) + '" title="' + esc(g) + ' · ' + nodeCount(groups[g]) + '"><span>' + groupLabel(g, T.groupIcons) + '</span></button>';
       }).join('') + '</div>';
     }
     if (T.enableHomeSort) {
@@ -1224,7 +1233,7 @@
     var h = '<div><div class="node-head monitor-divider"><div class="node-head-row"><div class="node-ident">' +
       '<div class="node-os monitor-chip">' + osIcon(n.os) + '</div>' +
       '<h3 class="node-title"><span class="node-status-dot" aria-hidden="true"></span><span class="node-name">' + esc(n.name) + '</span>' +
-      (V.group ? '<span class="node-provider-sep" aria-hidden="true">·</span><span class="node-provider">' + esc(V.group) + '</span>' : '') +
+      (V.group ? '<span class="node-provider-sep" aria-hidden="true">·</span><span class="node-provider">' + groupLabel(V.group, S.T.groupIcons) + '</span>' : '') +
       '</h3></div>' +
       (V.on ? '<span role="img" aria-label="' + _t('No active alerts', '无告警') + '" class="node-alert-status">' + icon('bell') + '</span>' : offlineBadge(n)) + '</div>' +
       '<div class="node-meta" aria-label="' + _t('Machine metadata', '机器信息') + '">' +
@@ -1262,7 +1271,8 @@
     };
     var h = '<div><div class="node-head-row"><div class="node-ident">' +
       '<div class="node-os monitor-chip">' + osIcon(n.os) + '</div>' +
-      '<h3 class="node-title"><span class="node-status-dot" aria-hidden="true"></span>' + (n.region ? flagImg(n.region) + ' ' : '') + '<span class="node-name">' + esc(n.name) + '</span></h3></div>' +
+      '<h3 class="node-title"><span class="node-status-dot" aria-hidden="true"></span>' + (n.region ? flagImg(n.region) + ' ' : '') + '<span class="node-name">' + esc(n.name) + '</span>' +
+      (V.group ? '<span class="node-provider-sep">·</span><span class="node-provider">' + groupLabel(V.group, S.T.groupIcons) + '</span>' : '') + '</h3></div>' +
       (!V.on ? offlineBadge(n) : T.compactShowUptime ? '<span class="chip">' + icon('clock') + uptime(V.r.uptime) + '</span>' : '') + '</div>' +
       '<div class="cm-grid">' + meter('CPU', V.cpu, 'g-blue') + meter(_t('MEM', '内存'), pct(V.memU, V.memT), 'g-emerald') + meter(_t('DISK', '硬盘'), pct(V.diskU, V.diskT), 'g-amber') +
         '<div class="cm" title="' + _t('Load average (1m), bar = load / cores', '1 分钟平均负载，进度 = 负载 / 核心数') + '"><div class="cm-top"><span>' + _t('LOAD', '负载') + '</span><b>' + num(V.load.load1).toFixed(2) + '</b></div><div class="bar"><div class="g-pink" style="width:' + clamp(loadPct(V), 0, 100) + '%"></div></div></div></div>' +
@@ -1295,7 +1305,7 @@
       nodes.forEach(function (n) {
         if (groupBy) {
           var g = (n.group || '').trim() || _t('Ungrouped', '未分组');
-          if (g !== lastGroup) { html += '<div class="group-title">' + esc(g) + '</div>'; lastGroup = g; }
+          if (g !== lastGroup) { html += '<div class="group-title">' + groupLabel(g, S.T.groupIcons) + '</div>'; lastGroup = g; }
         }
         html += '<div role="button" tabindex="0" data-uuid="' + esc(n.uuid) + '" class="node-monitor-card monitor-surface-primary monitor-hover' + (S.view === 'compact' ? ' is-compact' : '') + '"></div>';
       });
@@ -1506,7 +1516,7 @@
     var n = S.byId[m.uuid]; if (!n) return;
     var on = isOnline(m.uuid), parts = [];
     if (n.region) parts.push(flagImg(n.region) + ' ' + esc(regionLabel(n.region)));
-    if (n.group && S.T.showCardGroup) parts.push(esc(n.group));
+    if (n.group && S.T.showCardGroup) parts.push(groupLabel(n.group, S.T.groupIcons));
     if (n.arch) parts.push(esc(n.arch));
     setHTML($('#modal-head'),
       '<div class="modal-ident"><div class="modal-os monitor-chip">' + osIcon(n.os, true) + '</div><div style="min-width:0">' +
@@ -1871,7 +1881,7 @@
       return;
     }
     var sc = document.createElement('script');
-    sc.src = '/assets/manage.js?v=1.10.0';
+    sc.src = '/assets/manage.js?v=1.10.0-timerring.1';
     sc.onload = function () { window.KHorizonManage(page, KC); };
     sc.onerror = function () { page.innerHTML = '<div class="container"><div class="banner monitor-surface-primary">' + _t('Could not load manage.js', '无法加载 manage.js') + '</div></div>'; };
     document.head.appendChild(sc);
@@ -1879,7 +1889,7 @@
 
   // shared with manage.js
   var KC = {
-    S: S, api: api, esc: esc, icon: icon, DEFAULTS: DEFAULTS, normalizeSettings: normalizeSettings, RATING_PRESETS: RATING_PRESETS,
+    S: S, api: api, esc: esc, icon: icon, groupLabel: groupLabel, DEFAULTS: DEFAULTS, normalizeSettings: normalizeSettings, RATING_PRESETS: RATING_PRESETS,
     SORT_FIELDS: SORT_FIELDS, SORT_NATURAL: SORT_NATURAL, regionLabel: regionLabel, flagImg: flagImg, tasksFor: tasksFor, toList: toList,
     applyPreview: function (T) { S.T = T; applyBackground(); startAmbient(); },
     // traffic helpers for the settings page (evaluate with a draft settings object)
