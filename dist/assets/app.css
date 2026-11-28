@@ -337,11 +337,9 @@ h1, h2, h3, p { font-size: inherit; font-weight: inherit; }
 .is-offline .node-status-dot, .status-dot.off { background: var(--red-500); }
 .node-name { font-weight: 600; color: var(--t-strong); transition: color .15s; }
 .node-monitor-card:hover .node-name { color: var(--blue-500); }
-.node-provider-sep { margin: 0 6px; color: var(--monitor-muted); }
-.node-provider { display: inline-flex; max-width: 100%; align-items: baseline; vertical-align: baseline; gap: 4px; font-size: 12px; line-height: 20px; font-weight: 400; color: var(--monitor-muted); }
-.node-alert-status { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; color: var(--monitor-muted); }
-.node-alert-status svg { width: 14px; height: 14px; }
-.node-alert-status.warn { color: var(--t-amber); }
+.node-head-end { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; max-width: 46%; min-width: 0; margin-left: auto; }
+.node-provider { max-width: 100%; font-size: 12px; line-height: 18px; text-align: right; overflow-wrap: anywhere; color: var(--monitor-muted); }
+.node-provider .group-with-icon { max-width: 100%; }
 .node-meta { margin-top: 10px; display: flex; max-width: 100%; flex-wrap: wrap; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 10px; line-height: 15px; overflow-wrap: anywhere; }
 .chip { display: inline-flex; max-width: 100%; min-width: 0; align-items: center; gap: 6px; border-radius: 6px; border-width: 1px; border-style: solid; padding: 2px 6px; color: var(--t-soft); background-color: var(--monitor-control); border-color: var(--monitor-border-nested); }
 .chip svg { width: 12px; height: 12px; flex-shrink: 0; }
